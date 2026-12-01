@@ -371,7 +371,7 @@ function homeView(){
   const np=nextPayday();
   const unpaidBills=S.bills.filter(b=>billStatus(b,k).s!=="paid");
   const unpaidSum=unpaidBills.reduce((a,b)=>a+(+b.amt||0),0);
-  const free=bal-unpaidSum;const perDay=Math.max(free,0)/np.days;
+  const free=bal-unpaidSum;const wp=wishPlan();const perDay=wp.perDay;
   const alerts=billAlerts();
   let tip="";
   if(bal<0)tip=`⚠️ رصيدك بالسالب — راجع آخر مصروفات أو سجّل اللي قبضته.`;
@@ -389,7 +389,7 @@ function homeView(){
   const all=[...S.tx,...S.trf.map(x=>({...x,type:"trf"}))];
   const recent=all.sort((a,b)=>b.date.localeCompare(a.date)||(b.t||0)-(a.t||0)).slice(0,6);
   const remain=unpaidBills.length?`<p class="hint" style="margin:-6px 4px 14px">🧾 باقي عليك الشهر ده فواتير ثابتة بـ ${money(unpaidSum)} (<span class="num">${unpaidBills.length}</span>).</p>`:"";
-  const wp=wishPlan();const wishHtml=wp.open.length?`<div class="card"><div class="sec-h"><h3>🛍️ خطتي للشراء</h3><button class="link" data-go="wish">التفاصيل</button></div>
+  const wishHtml=wp.open.length?`<div class="card"><div class="sec-h"><h3>🛍️ خطتي للشراء</h3><button class="link" data-go="wish">التفاصيل</button></div>
   <div class="dayh" style="margin-top:0"><span>محتاج توفر عشان تجيبهم</span><span>${money(wp.tot)}</span></div>
   <div class="dayh" style="margin-top:2px"><span>يعني تحط على جنب /يوم</span><span>${money(wp.saveDay)}</span></div>
   <div class="dayh" style="margin-top:2px"><span>ويفضل لك تصرف /يوم</span><span style="color:var(--good)">${money(wp.perDay)}</span></div></div>`:"";
@@ -405,7 +405,7 @@ function homeView(){
     <div class="stat"><span>متوسط يومي</span><b class="num">${fmt(avg)}</b></div>
     <div class="stat"><span>تقدر تصرف/يوم</span><b class="num" style="color:var(--good)">${fmt(perDay)}</b></div>
   </div>
-  <p class="hint" style="margin:-6px 4px 14px">"تقدر تصرف/يوم" = رصيدك الحالي ناقص الفواتير اللي لسه ما اتدفعتش، مقسوم على <span class="num">${np.days}</span> يوم لحد القبض الجاي (${np.date.getDate()} ${MONTHS[np.date.getMonth()]}). العمليات اللي تاريخها لسه ما جاش مش محسوبة لحد يومها.</p>
+  <p class="hint" style="margin:-6px 4px 14px">"تقدر تصرف/يوم" = رصيدك الحالي ناقص الفواتير اللي لسه ما اتدفعتش وقايمة الشراء، مقسوم على <span class="num">${np.days}</span> يوم لحد القبض الجاي (${np.date.getDate()} ${MONTHS[np.date.getMonth()]}). العمليات اللي تاريخها لسه ما جاش مش محسوبة لحد يومها.</p>
   ${remain}
   ${wishHtml}
   ${accsHtml}
