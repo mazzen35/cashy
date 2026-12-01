@@ -131,6 +131,8 @@ nav.tabs button.on{color:var(--lapis);background:var(--bg2)}
 .btnrow .btn{flex:1}
 .toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%) translateY(-120px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:14px;transition:transform .25s;z-index:50}
 .toast.show{transform:translateX(-50%) translateY(0)}
+#upd{position:fixed;inset-inline:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-weight:700;font-size:14px;box-shadow:var(--shadow)}
+#upd .btn{flex:none}
 .hint{font-size:13px;color:var(--muted);line-height:1.7}
 .tip{background:var(--gold2);border-radius:14px;padding:10px 12px;font-size:14px;margin-bottom:14px;line-height:1.7}
 svg text{font-family:inherit}
@@ -918,7 +920,29 @@ async function notifyBills(){
 /* ========= PWA ========= */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;if(view==="settings"&&S)render()});
 window.addEventListener("appinstalled",()=>{deferredInstall=null;if(S)render()});
-if("serviceWorker" in navigator&&location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
+let applyingUpd=false;
+function showUpd(w){
+  if($("#upd"))return;
+  const b=document.createElement("div");b.id="upd";
+  b.innerHTML='<span>🆕 في نسخة جديدة من قِرشي. بياناتك محفوظة.</span><button class="btn pri sm" id="updBtn">حدّث</button>';
+  document.body.appendChild(b);
+  $("#updBtn").onclick=()=>{
+    try{const r=localStorage.getItem(KEY);if(r)localStorage.setItem(KEY+"_preupdate",r)}catch(e){}
+    applyingUpd=true;$("#updBtn").textContent="بيحدّث…";
+    try{w.postMessage("SKIP_WAITING")}catch(e){location.reload()}
+  };
+}
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").then(reg=>{
+    const offer=w=>{if(w&&navigator.serviceWorker.controller)showUpd(w)};
+    if(reg.waiting)offer(reg.waiting);
+    reg.addEventListener("updatefound",()=>{const w=reg.installing;if(w)w.addEventListener("statechange",()=>{if(w.state==="installed")offer(w)})});
+    setInterval(()=>reg.update().catch(()=>{}),3600000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)reg.update().catch(()=>{})});
+  }).catch(()=>{}));
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(applyingUpd)location.reload()});
+}
 function afterUnlock(){notifyBills()}
 
 /* ========= Start ========= */
