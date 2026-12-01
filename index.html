@@ -188,6 +188,7 @@ svg text{font-family:inherit}
   <button data-v="log"><span>📒</span>السجل</button>
   <button data-v="report"><span>📊</span>التقارير</button>
   <button data-v="bills"><span>🧾</span>الثابتة</button>
+  <button data-v="wish"><span>🛍️</span>الشراء</button>
   <button data-v="settings"><span>⚙️</span>الإعدادات</button>
 </nav>
 
@@ -225,13 +226,13 @@ const DAYS=["الأحد","الاتنين","التلات","الأربع","الخ�
 const KEY="qirshi_v1",PINKEY="qirshi_pin";
 
 let S=null;
-function blank(){return{v:2,name:"",start:0,payday:1,budget:0,theme:"auto",tx:[],bills:[],trf:[],
+function blank(){return{v:2,name:"",start:0,payday:1,budget:0,theme:"auto",tx:[],bills:[],trf:[],wish:[],
   accs:[{id:"main",n:"الرصيد الأساسي",i:"💰",start:0}],cats:{exp:clone(DEF_EXP),inc:clone(DEF_INC)},notif:false,lastBackup:0,lastNotif:"",updated:0}}
 function norm(d){
   const o=Object.assign(blank(),d);
   if(!Array.isArray(d.accs)||!d.accs.length)o.accs=[{id:"main",n:"الرصيد الأساسي",i:"💰",start:+d.start||0}];
   if(!d.cats||!Array.isArray(d.cats.exp)||!Array.isArray(d.cats.inc))o.cats={exp:clone(DEF_EXP),inc:clone(DEF_INC)};
-  ["tx","bills","trf"].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[]});
+  ["tx","bills","trf","wish"].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[]});
   o.v=2;return o;
 }
 function load(){try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);
@@ -321,7 +322,7 @@ function render(){
   if(!S||!S.name){$("#tabs").classList.add("hidden");$("#fab").classList.add("hidden");app.innerHTML=welcomeView();bindWelcome();return}
   $("#tabs").classList.remove("hidden");$("#fab").classList.toggle("hidden",view==="settings");
   if(!logMonth)logMonth=mk(today());if(!repMonth)repMonth=mk(today());
-  app.innerHTML=header()+({home:homeView,log:logView,report:reportView,bills:billsView,settings:settingsView}[view])();
+  app.innerHTML=header()+({home:homeView,log:logView,report:reportView,bills:billsView,wish:wishView,settings:settingsView}[view])();
   bindView();
 }
 
@@ -388,6 +389,10 @@ function homeView(){
   const all=[...S.tx,...S.trf.map(x=>({...x,type:"trf"}))];
   const recent=all.sort((a,b)=>b.date.localeCompare(a.date)||(b.t||0)-(a.t||0)).slice(0,6);
   const remain=unpaidBills.length?`<p class="hint" style="margin:-6px 4px 14px">🧾 باقي عليك الشهر ده فواتير ثابتة بـ ${money(unpaidSum)} (<span class="num">${unpaidBills.length}</span>).</p>`:"";
+  const wp=wishPlan();const wishHtml=wp.open.length?`<div class="card"><div class="sec-h"><h3>🛍️ خطتي للشراء</h3><button class="link" data-go="wish">التفاصيل</button></div>
+  <div class="dayh" style="margin-top:0"><span>محتاج توفر عشان تجيبهم</span><span>${money(wp.tot)}</span></div>
+  <div class="dayh" style="margin-top:2px"><span>يعني تحط على جنب /يوم</span><span>${money(wp.saveDay)}</span></div>
+  <div class="dayh" style="margin-top:2px"><span>ويفضل لك تصرف /يوم</span><span style="color:var(--good)">${money(wp.perDay)}</span></div></div>`:"";
   return `
   <div class="card hero"><div class="lbl">الرصيد اللي معاك دلوقتي</div>
     <div class="big">${money(bal).replace(" ج.م","")} <small>ج.م</small></div>
@@ -402,6 +407,7 @@ function homeView(){
   </div>
   <p class="hint" style="margin:-6px 4px 14px">"تقدر تصرف/يوم" = رصيدك الحالي ناقص الفواتير اللي لسه ما اتدفعتش، مقسوم على <span class="num">${np.days}</span> يوم لحد القبض الجاي (${np.date.getDate()} ${MONTHS[np.date.getMonth()]}). العمليات اللي تاريخها لسه ما جاش مش محسوبة لحد يومها.</p>
   ${remain}
+  ${wishHtml}
   ${accsHtml}
   ${bud}
   ${catBudHtml}
@@ -515,6 +521,48 @@ function billsView(){
   <p class="hint" style="margin-top:0">زي القسط، النت، نتفلكس، الجيم… لما تدوس "دفعت" بتتسجل لوحدها كمصروف. قبل ميعادها بـ 3 أيام بتظهر لك في الرئيسية كتنبيه.</p>
   ${S.bills.length?S.bills.map(b=>{const st=billStatus(b,k);return `<div class="bill"><div class="tx" style="border:none;padding:0;flex:1" data-bill="${b.id}"><div class="ic">${esc(cat(b.cat).i)}</div><div class="mid"><b>${esc(b.name)}</b><small>${money(b.amt)} · يوم ${+b.day||1} في الشهر</small></div></div><span class="tag ${st.s}">${st.t}</span>${st.s!=="paid"?`<button class="btn pri sm" data-pay="${b.id}">دفعت</button>`:`<button class="btn ghost sm" data-unpay="${st.tx.id}">تراجع</button>`}</div>`}).join(""):`<div class="empty"><div class="e">🧾</div>ضيف أول فاتورة ثابتة</div>`}
   ${S.bills.length?`<div class="dayh" style="margin-top:12px"><span>الإجمالي الشهري</span><span>${money(tot)}</span></div><div class="dayh" style="margin-top:2px"><span>فاضل تدفعه الشهر ده</span><span>${money(unpaid)}</span></div>`:""}</div>`;
+}
+
+
+/* ----- wishlist: خطتي للشراء ----- */
+function wishPlan(){
+  const open=S.wish.filter(w=>!w.done);
+  const tot=open.reduce((a,w)=>a+(+w.amt||0),0);
+  const k=mk(today());
+  const unpaid=S.bills.filter(b=>billStatus(b,k).s!=="paid").reduce((a,b)=>a+(+b.amt||0),0);
+  const free=balance()-unpaid;const np=nextPayday();
+  return{open,tot,free,np,saveDay:tot/np.days,perDay:Math.max(free-tot,0)/np.days};
+}
+function wishSheet(w){
+  openSheet(`<h2>${w?"تعديل حاجة":"حاجة ناوي تشتريها"}</h2>
+  <div class="field"><label>إيه الحاجة؟</label><input id="wsName" maxlength="60" placeholder="مثلاً: سماعة بلوتوث" value="${w?esc(w.name):""}"></div>
+  <div class="field"><label>سعرها كام؟</label><input id="wsAmt" class="amtin" inputmode="decimal" placeholder="0" value="${w?w.amt:""}"></div>
+  <div class="btnrow"><button class="btn pri" id="wsSave">حفظ</button>${w?`<button class="btn danger" id="wsDel">مسح</button>`:`<button class="btn ghost" id="wsCan">إلغاء</button>`}</div>`,()=>{
+    $("#wsSave").onclick=()=>{
+      const name=$("#wsName").value.trim(),amt=parseNum($("#wsAmt").value);
+      if(!name||amt<=0){toast("اكتب الاسم والسعر");return}
+      if(w)Object.assign(w,{name,amt});else S.wish.push({id:uid(),name,amt,done:0,at:Date.now()});
+      save();closeSheet();render();toast("اتحفظت ✓");
+    };
+    if(w)$("#wsDel").onclick=()=>confirmBox("تمسحها من القايمة؟","امسح",()=>{S.wish=S.wish.filter(x=>x.id!==w.id);save();render()},true);
+    else $("#wsCan").onclick=closeSheet;
+  });
+}
+function wishView(){
+  const p=wishPlan();const done=S.wish.filter(w=>w.done);
+  const pd=`${p.np.date.getDate()} ${MONTHS[p.np.date.getMonth()]}`;
+  const planHtml=p.tot>0?`<div class="card hero"><div class="lbl">محتاج توفر عشان تجيب اللي في القايمة</div>
+  <div class="big">${money(p.tot).replace(" ج.م","")} <small>ج.م</small></div>
+  <div class="row"><div class="pill"><span>وفر /يوم لحد ${pd}</span><b class="num">${fmt(p.saveDay)}</b></div><div class="pill"><span>تصرف /يوم بعد التوفير</span><b class="num">${fmt(p.perDay)}</b></div></div></div>
+  ${p.tot>Math.max(p.free,0)?`<div class="tip warn">⚠️ مجموع القايمة (${money(p.tot)}) أكتر من اللي هيفضل معاك بعد الفواتير (${money(Math.max(p.free,0))}). شيل حاجة منها أو نوّي تجيبها الشهر الجاي.</div>`:""}`:"";
+  const row=w=>`<div class="bill"><div class="tx" style="border:none;padding:0;flex:1;cursor:default"><div class="ic">🛍️</div><div class="mid"><b>${esc(w.name)}</b><small>${money(w.amt)}</small></div></div><button class="link" data-wedit="${w.id}">✎</button><button class="btn pri sm" data-wbuy="${w.id}">اشتريته ✓</button></div>`;
+  return `<p class="hint" style="margin-top:0">اكتب الحاجات اللي ناوي تشتريها الشهر ده وسعرها، وقِرشي يحسب لك توفر كام كل يوم عشان تجيبها قبل القبض الجاي، ويفضل لك تصرف كام في اليوم على مصاريفك العادية.</p>
+  ${planHtml}
+  <div class="card"><div class="sec-h"><h3>قايمة مشتريات الشهر</h3><button class="btn pri sm" id="addWish">+ إضافة</button></div>
+  ${p.open.length?p.open.map(row).join(""):`<div class="empty"><div class="e">🛍️</div>لسه مفيش حاجة — دوس "إضافة" وحط أول حاجة ناوي تشتريها</div>`}
+  ${p.open.length?`<div class="dayh" style="margin-top:12px"><span>الإجمالي</span><span>${money(p.tot)}</span></div>`:""}</div>
+  ${done.length?`<div class="card"><div class="sec-h"><h3>اتشرى ✅</h3></div>${done.map(w=>`<div class="bill"><div class="tx" style="border:none;padding:0;flex:1;cursor:default;opacity:.65"><div class="ic">✅</div><div class="mid"><b style="text-decoration:line-through">${esc(w.name)}</b><small>${money(w.amt)}</small></div></div><button class="btn ghost sm" data-wund="${w.id}">تراجع</button></div>`).join("")}</div>`:""}
+  <p class="hint" style="margin:0 4px">"وفر /يوم" = إجمالي القايمة على الأيام الباقية لحد القبض الجاي. "تصرف /يوم بعد التوفير" = رصيدك ناقص الفواتير اللي لسه ما اتدفعتش وناقص القايمة، على نفس الأيام. ولما تدوس "اشتريته" تقدر تسجّلها كمصروف بضغطة.</p>`;
 }
 
 /* ----- settings ----- */
@@ -750,6 +798,14 @@ function bindView(){
   document.querySelectorAll("[data-rmode]").forEach(b=>b.onclick=()=>{repMode=b.dataset.rmode;render()});
   document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{logFilter=b.dataset.f;render()});
   on("#addBill",()=>billSheet());
+  on("#addWish",()=>wishSheet());
+  document.querySelectorAll("[data-wedit]").forEach(b=>b.onclick=()=>{const w=S.wish.find(x=>x.id===b.dataset.wedit);if(w)wishSheet(w)});
+  document.querySelectorAll("[data-wund]").forEach(b=>b.onclick=()=>{const w=S.wish.find(x=>x.id===b.dataset.wund);if(w){w.done=0;save();render()}});
+  document.querySelectorAll("[data-wbuy]").forEach(b=>b.onclick=()=>{
+    const w=S.wish.find(x=>x.id===b.dataset.wbuy);if(!w)return;
+    w.done=1;save();render();
+    confirmBox(`سجّل "${esc(w.name)}" كمصروف بـ ${fmt(w.amt)} ج.م دلوقتي؟`,"سجّلها",()=>{const wc=(S.cats.exp.find(c=>c.k==="shopping"&&!c.h)||S.cats.exp.find(c=>!c.h)||{k:"other"}).k;S.tx.push({id:uid(),type:"exp",amt:+w.amt,cat:wc,note:w.name,date:today(),acc:S.accs[0].id,t:Date.now()});save();render();toast(`اتسجل −${fmt(w.amt)} 🎉`)});
+  });
   on("#trfBtn",()=>trfSheet());
   on("#copyRep",()=>copy(reportText(),"اتنسخ الملخص 📋"));
   const q=$("#logQ");if(q)q.oninput=()=>{logQ=q.value;const l=$("#logList");l.innerHTML=logListHTML();bindRows(l)};
