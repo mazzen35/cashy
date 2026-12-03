@@ -1,4 +1,4 @@
-const CACHE="cashy-v6";
+const CACHE="cashy-v7";
 const ASSETS=["./","index.html","manifest.webmanifest","icon.svg","fonts.css"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(a=>new Request(a,{cache:"reload"})))))});
 self.addEventListener("message",e=>{if(e.data==="SKIP_WAITING")self.skipWaiting()});
