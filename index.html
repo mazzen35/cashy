@@ -228,7 +228,7 @@ const DAYS=["الأحد","الاتنين","التلات","الأربع","الخ�
 const KEY="qirshi_v1",PINKEY="qirshi_pin";
 
 let S=null;
-function blank(){return{v:2,name:"",start:0,payday:1,budget:0,theme:"auto",tx:[],bills:[],trf:[],wish:[],
+function blank(){return{v:2,name:"",start:0,payday:1,budget:0,theme:"auto",tx:[],bills:[],trf:[],wish:[],goal:0,goalMk:"",
   accs:[{id:"main",n:"الرصيد الأساسي",i:"💰",start:0}],cats:{exp:clone(DEF_EXP),inc:clone(DEF_INC)},notif:false,lastBackup:0,lastNotif:"",updated:0}}
 function norm(d){
   const o=Object.assign(blank(),d);
@@ -395,6 +395,12 @@ function homeView(){
   <div class="dayh" style="margin-top:0"><span>محتاج توفر عشان تجيبهم</span><span>${money(wp.tot)}</span></div>
   <div class="dayh" style="margin-top:2px"><span>يعني تحط على جنب /يوم</span><span>${money(wp.saveDay)}</span></div>
   <div class="dayh" style="margin-top:2px"><span>ويفضل لك تصرف /يوم</span><span style="color:var(--good)">${money(wp.perDay)}</span></div></div>`:"";
+  const gl=wp.goal,gAvail=Math.max(free-wp.tot,0);
+  const goalHtml=gl>0?`<div class="card"><div class="sec-h"><h3>🎯 هدف التوفير</h3><button class="link" id="goalBtn">تعديل</button></div>
+  <div class="dayh" style="margin-top:0"><span>عايز توفر الشهر ده</span><span>${money(gl)}</span></div>
+  <div class="dayh" style="margin-top:2px"><span>تصرف /يوم بالكتير</span><span style="color:var(--good)">${money(wp.perDay)}</span></div>
+  <div class="dayh" style="margin-top:2px"><span>الأيام لحد القبض (${wp.np.date.getDate()} ${MONTHS[wp.np.date.getMonth()]})</span><span class="num">${wp.np.days}</span></div>
+  ${gl>gAvail?`<div class="tip warn" style="margin-top:8px">⚠️ الهدف (${money(gl)}) أكبر من المتاح بعد الفواتير والقايمة (${money(gAvail)}). قلل الهدف أو استنى لحد ما تقبض.</div>`:""}</div>`:`<div class="card"><div class="sec-h"><h3>🎯 هدف التوفير</h3><button class="btn pri sm" id="goalBtn">حدد هدف</button></div><div class="hint" style="margin:0">اكتب مبلغ عايز تحوشه الشهر ده، وقِرشي يقولك تصرف كام في اليوم.</div></div>`;
   return `
   <div class="card hero"><div class="lbl">الرصيد اللي معاك دلوقتي</div>
     <div class="big">${money(bal).replace(" ج.م","")} <small>ج.م</small></div>
@@ -407,8 +413,9 @@ function homeView(){
     <div class="stat"><span>متوسط يومي</span><b class="num">${fmt(avg)}</b></div>
     <div class="stat"><span>تقدر تصرف/يوم</span><b class="num" style="color:var(--good)">${fmt(perDay)}</b></div>
   </div>
-  <p class="hint" style="margin:-6px 4px 14px">"تقدر تصرف/يوم" = رصيدك الحالي ناقص الفواتير اللي لسه ما اتدفعتش وقايمة الشراء، مقسوم على <span class="num">${np.days}</span> يوم لحد القبض الجاي (${np.date.getDate()} ${MONTHS[np.date.getMonth()]}). العمليات اللي تاريخها لسه ما جاش مش محسوبة لحد يومها.</p>
+  <p class="hint" style="margin:-6px 4px 14px">"تقدر تصرف/يوم" = رصيدك الحالي ناقص الفواتير اللي لسه ما اتدفعتش وقايمة الشراء وهدف التوفير، مقسوم على <span class="num">${np.days}</span> يوم لحد القبض الجاي (${np.date.getDate()} ${MONTHS[np.date.getMonth()]}). العمليات اللي تاريخها لسه ما جاش مش محسوبة لحد يومها.</p>
   ${remain}
+  ${goalHtml}
   ${wishHtml}
   ${accsHtml}
   ${bud}
@@ -533,7 +540,23 @@ function wishPlan(){
   const k=mk(today());
   const unpaid=S.bills.filter(b=>billStatus(b,k).s!=="paid").reduce((a,b)=>a+(+b.amt||0),0);
   const free=balance()-unpaid;const np=nextPayday();
-  return{open,tot,free,np,saveDay:tot/np.days,perDay:Math.max(free-tot,0)/np.days};
+  const goal=(S.goalMk===k&&+S.goal>0)?+S.goal:0;
+  return{open,tot,free,np,goal,saveDay:tot/np.days,perDay:Math.max(free-tot-goal,0)/np.days};
+}
+function goalSheet(){
+  const wp=wishPlan();
+  openSheet(`<h2>🎯 هدف التوفير للشهر ده</h2>
+  <div class="field"><label>عايز تحوش كام الشهر ده؟</label><input id="gAmt" class="amtin" inputmode="decimal" placeholder="0" value="${wp.goal||""}"></div>
+  <p class="hint" id="gPrev" style="margin:0 0 10px"></p>
+  <div class="btnrow"><button class="btn pri" id="gSave">حفظ</button>${wp.goal?`<button class="btn danger" id="gDel">شيل الهدف</button>`:`<button class="btn ghost" id="gCan">إلغاء</button>`}</div>`,()=>{
+    const prev=()=>{const g=parseNum($("#gAmt").value);const avail=Math.max(wp.free-wp.tot,0);
+      $("#gPrev").innerHTML=g>0?(g>avail?`⚠️ المتاح بعد الفواتير والقايمة ${money(avail)} بس.`:`تصرف /يوم بالكتير: <b>${money((avail-g)/wp.np.days)}</b> لمدة <span class="num">${wp.np.days}</span> يوم لحد القبض.`):""};
+    $("#gAmt").oninput=prev;prev();
+    $("#gSave").onclick=()=>{const g=parseNum($("#gAmt").value);if(!(g>0)){toast("اكتب المبلغ");return}
+      S.goal=g;S.goalMk=mk(today());save();closeSheet();render();toast("اتحفظ الهدف 🎯")};
+    const d=$("#gDel");if(d)d.onclick=()=>{S.goal=0;S.goalMk="";save();closeSheet();render()};
+    const c=$("#gCan");if(c)c.onclick=closeSheet;
+  });
 }
 function wishSheet(w){
   openSheet(`<h2>${w?"تعديل حاجة":"حاجة ناوي تشتريها"}</h2>
@@ -555,7 +578,7 @@ function wishView(){
   const pd=`${p.np.date.getDate()} ${MONTHS[p.np.date.getMonth()]}`;
   const planHtml=p.tot>0?`<div class="card hero"><div class="lbl">محتاج توفر عشان تجيب اللي في القايمة</div>
   <div class="big">${money(p.tot).replace(" ج.م","")} <small>ج.م</small></div>
-  <div class="row"><div class="pill"><span>وفر /يوم لحد ${pd}</span><b class="num">${fmt(p.saveDay)}</b></div><div class="pill"><span>تصرف /يوم بعد التوفير</span><b class="num">${fmt(p.perDay)}</b></div></div></div>
+  <div class="row"><div class="pill"><span>وفر /يوم لحد ${pd}</span><b class="num">${fmt(p.saveDay)}</b></div><div class="pill"><span>تصرف /يوم بعد التوفير${p.goal>0?" والهدف":""}</span><b class="num">${fmt(p.perDay)}</b></div></div></div>
   ${p.tot>Math.max(p.free,0)?`<div class="tip warn">⚠️ مجموع القايمة (${money(p.tot)}) أكتر من اللي هيفضل معاك بعد الفواتير (${money(Math.max(p.free,0))}). شيل حاجة منها أو نوّي تجيبها الشهر الجاي.</div>`:""}`:"";
   const row=w=>`<div class="bill"><div class="tx" style="border:none;padding:0;flex:1;cursor:default"><div class="ic">🛍️</div><div class="mid"><b>${esc(w.name)}</b><small>${money(w.amt)}</small></div></div><button class="link" data-wedit="${w.id}">✎</button><button class="btn pri sm" data-wbuy="${w.id}">اشتريته ✓</button></div>`;
   return `<p class="hint" style="margin-top:0">اكتب الحاجات اللي ناوي تشتريها الشهر ده وسعرها، وقِرشي يحسب لك توفر كام كل يوم عشان تجيبها قبل القبض الجاي، ويفضل لك تصرف كام في اليوم على مصاريفك العادية.</p>
@@ -801,6 +824,7 @@ function bindView(){
   document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{logFilter=b.dataset.f;render()});
   on("#addBill",()=>billSheet());
   on("#addWish",()=>wishSheet());
+  on("#goalBtn",()=>goalSheet());
   document.querySelectorAll("[data-wedit]").forEach(b=>b.onclick=()=>{const w=S.wish.find(x=>x.id===b.dataset.wedit);if(w)wishSheet(w)});
   document.querySelectorAll("[data-wund]").forEach(b=>b.onclick=()=>{const w=S.wish.find(x=>x.id===b.dataset.wund);if(w){w.done=0;save();render()}});
   document.querySelectorAll("[data-wbuy]").forEach(b=>b.onclick=()=>{
